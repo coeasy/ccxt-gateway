@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: ccxt-gateway-node
+    runtime: docker
+    region: singapore
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: API_KEY
+        sync: false
+
+  - type: web
+    name: ccxt-gateway-python
+    runtime: docker
+    rootDir: python
+    region: singapore
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: API_KEY
+        sync: false
