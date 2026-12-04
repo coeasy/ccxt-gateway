@@ -1,0 +1,14 @@
+name = "ccxt-gateway-keepalive"
+main = "src/index.js"
+compatibility_date = "2026-12-04"
+
+[triggers]
+crons = ["*/4 * * * *"]
+
+[vars]
+TARGET_URL = "https://ccxt-gateway-python-production.up.railway.app/health/ready"
+PROXY_PROTOCOL = "https"
+CORS_ALLOWED_ORIGINS = "*"
+KEEP_PATH = "false"
+DEBUG = "false"
+DOCKER_REGISTRY_MODE = "false"
