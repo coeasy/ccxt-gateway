@@ -32,7 +32,9 @@ from app.websocket import serve_websocket
 logger = logging.getLogger("ccxt_gateway")
 bearer_scheme = HTTPBearer(auto_error=False)
 CAPABILITIES = {
-    "load_markets": "loadMarkets",
+    # load_markets is CCXT's base helper, while the exchange capability flag
+    # describes the underlying market-list endpoint as fetchMarkets.
+    "load_markets": "fetchMarkets",
     "fetch_ticker": "fetchTicker",
     "fetch_tickers": "fetchTickers",
     "fetch_order_book": "fetchOrderBook",
@@ -92,6 +94,29 @@ def _method_status(exchange: Any, method: str) -> str:
     if capability is True:
         return "supported"
     return "emulated" if capability == "emulated" else "unsupported"
+
+
+def _exception_chain(error: BaseException) -> str:
+    """Return safe exception classes/statuses without logging upstream messages."""
+    parts: list[str] = []
+    current: BaseException | None = error
+    seen: set[int] = set()
+    for _ in range(5):
+        if current is None or id(current) in seen:
+            break
+        seen.add(id(current))
+        part = type(current).__name__
+        status = getattr(current, "status", None)
+        if not isinstance(status, int):
+            status = getattr(current, "status_code", None)
+        if isinstance(status, int) and 100 <= status <= 599:
+            part += f"(http={status})"
+        code = getattr(current, "code", None)
+        if isinstance(code, (int, str)) and len(str(code)) <= 32:
+            part += f"[code={code}]"
+        parts.append(part)
+        current = current.__cause__ or current.__context__
+    return " <- ".join(parts)
 
 
 def _websocket_status(exchange: Any, method: str, capability: str) -> str:
@@ -311,11 +336,7 @@ def create_app(
                         400,
                         "invalid_market_type",
                     )
-            capability = getattr(exchange, "has", {})
-            supported = capability.get(CAPABILITIES.get(method, method))
-            if not (supported is True or supported == "emulated") or not callable(
-                getattr(exchange, method, None)
-            ):
+            if _method_status(exchange, method) == "unsupported":
                 raise ExchangeManagerError(
                     f"Exchange does not support {method}", 501, "method_not_supported"
                 )
@@ -1075,7 +1096,9 @@ def create_app(
 
 
 def _raise_exchange_error(exchange: str, error: Exception) -> None:
-    logger.warning("Exchange request failed (%s): %s", exchange, type(error).__name__)
+    logger.warning(
+        "Exchange request failed (%s): %s", exchange, _exception_chain(error)
+    )
     raise HTTPException(
         502, detail={"error": "exchange_request_failed", "message": "The exchange request failed"}
     ) from error

@@ -8,6 +8,7 @@ test('installed CCXT exposes the REST and Pro constructors used by the gateway',
   assert.equal(typeof ccxt.pro?.binance, 'function');
 
   const exchange = new ccxt.pro.binance({ enableRateLimit: true });
+  assert.equal(exchange.has.fetchMarkets, true);
   assert.equal(typeof exchange.fetchTicker, 'function');
   assert.equal(typeof exchange.watchTicker, 'function');
   for (const method of [

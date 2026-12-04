@@ -41,12 +41,19 @@ const WEBSOCKET_METHODS = Object.freeze({
   ticker: 'watchTicker', orderbook: 'watchOrderBook', trades: 'watchTrades',
   ohlcv: 'watchOHLCV', fundingRate: 'watchFundingRate', markPrice: 'watchMarkPrice',
 });
+const CCXT_CAPABILITY_NAMES = Object.freeze({ loadMarkets: 'fetchMarkets' });
 
-function methodStatus(exchange, method) {
+function methodCapability(exchange, method) {
   if (typeof exchange[method] !== 'function') return 'unsupported';
-  const capability = exchange.has?.[method];
+  const capabilityName = CCXT_CAPABILITY_NAMES[method] ?? method;
+  const capability = exchange.has?.[capabilityName];
   if (capability === true) return 'supported';
   return capability === 'emulated' ? 'emulated' : 'unsupported';
+}
+
+function methodStatus(exchange, method) {
+  // loadMarkets is a base helper; the exchange capability is fetchMarkets.
+  return methodCapability(exchange, method);
 }
 
 function websocketStatus(exchange, method) {
@@ -94,8 +101,26 @@ function routeError(error, reply, request, fastify) {
   if (error?.code?.startsWith('idempotency_')) return reply.code(error.statusCode ?? 409).send({ error: error.code, message: error.message });
   const exchange = request.params?.exchange;
   if (exchange) fastify.gatewayMetrics.exchangeErrors += 1;
-  fastify.log.error({ exchange, errorType: error?.name ?? 'Error' }, 'Exchange request failed');
+  fastify.log.error({ exchange, errorChain: safeErrorChain(error) }, 'Exchange request failed');
   return reply.code(502).send({ error: 'exchange_request_failed', message: 'The exchange request failed' });
+}
+
+function safeErrorChain(error) {
+  const chain = [];
+  const seen = new Set();
+  let current = error;
+  for (let depth = 0; current && depth < 5 && !seen.has(current); depth += 1) {
+    seen.add(current);
+    let entry = current.name ?? 'Error';
+    const status = current.status ?? current.statusCode;
+    if (Number.isInteger(status) && status >= 100 && status <= 599) entry += `(http=${status})`;
+    if ((typeof current.code === 'string' || Number.isInteger(current.code)) && String(current.code).length <= 32) {
+      entry += `[code=${current.code}]`;
+    }
+    chain.push(entry);
+    current = current.cause;
+  }
+  return chain;
 }
 
 async function callExchange(exchangeManager, exchangeId, method, args, { cache, ttlMs, marketType } = {}) {
@@ -107,8 +132,7 @@ async function callExchange(exchangeManager, exchangeId, method, args, { cache, 
         throw new ExchangeManagerError('The symbol is not an available swap or future market', 400, 'invalid_market_type');
       }
     }
-    const capability = exchange.has?.[method];
-    if (typeof exchange[method] !== 'function' || (capability !== true && capability !== 'emulated')) {
+    if (methodCapability(exchange, method) === 'unsupported') {
       throw new ExchangeManagerError(`Exchange "${exchangeId}" does not support ${method}`, 501, 'method_not_supported');
     }
     return exchange[method](...args);

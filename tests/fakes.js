@@ -5,7 +5,7 @@ export function createFakeCcxt({ watchDelayMs = 5 } = {}) {
     constructor(options) {
       this.options = options;
       this.has = {
-        loadMarkets: true,
+        fetchMarkets: true,
         fetchTicker: true,
         fetchTickers: true,
         fetchOrderBook: true,

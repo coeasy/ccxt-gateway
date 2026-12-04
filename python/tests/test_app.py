@@ -157,6 +157,7 @@ def test_capability_discovery_and_batch_ticker_requests(exchange_modules, gatewa
         )
 
     assert capabilities.status_code == 200
+    assert capabilities.json()["rest"]["markets"] == "supported"
     assert capabilities.json()["marketTypes"] == ["contract", "margin", "spot", "swap"]
     assert capabilities.json()["rest"]["tickers"] == "supported"
     assert capabilities.json()["websocket"]["fundingRate"] == "supported"

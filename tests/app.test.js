@@ -110,6 +110,7 @@ test('capability discovery and batch ticker requests expose CCXT support', async
 
   assert.equal(capabilities.statusCode, 200);
   assert.deepEqual(capabilities.json().marketTypes, ['contract', 'margin', 'spot', 'swap']);
+  assert.equal(capabilities.json().rest.markets, 'supported');
   assert.equal(capabilities.json().rest.tickers, 'supported');
   assert.equal(capabilities.json().websocket.fundingRate, 'supported');
   assert.equal(tickers.statusCode, 200);

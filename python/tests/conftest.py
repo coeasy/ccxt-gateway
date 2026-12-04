@@ -15,7 +15,7 @@ class FakeExchange:
         self.has = {
             name: True
             for name in (
-                "loadMarkets",
+                "fetchMarkets",
                 "fetchTicker",
                 "fetchTickers",
                 "fetchOrderBook",
